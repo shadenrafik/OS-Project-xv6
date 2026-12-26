@@ -142,23 +142,21 @@ walkaddr(pagetable_t pagetable, uint64 va)
 
 
 #if defined(LAB_PGTBL) || defined(SOL_MMAP) || defined(SOL_COW)
-// base holds the virtual address bits from the parent tables.
 static void
-printentries(pagetable_t table, int level, uint64 base)
+walk_print(pagetable_t pt, int level, uint64 va_base)
 {
-  for(int i = 0; i < 512; i++){
-    pte_t pte = table[i];
-    if((pte & PTE_V) == 0)
+  for (int i = 0; i < 512; i++) {
+    pte_t pte = pt[i];
+    if (!(pte & PTE_V))
       continue;
-
-    uint64 va = base | ((uint64)i << PXSHIFT(level));
+    uint64 va = va_base | ((uint64)i << PXSHIFT(level));
     uint64 pa = PTE2PA(pte);
-    for(int depth = 2; depth >= level; depth--)
-      printf(" ..");
-    printf("%p: pte %p pa %p\n", (void *)va, (void *)pte, (void *)pa);
+    for (int d = 3 - level; d > 0; d--)
+  printf(" ..");
+printf("%p: pte %p pa %p\n", (void *)va, (void *)pte, (void *)pa);
 
-    if(level > 0 && !PTE_LEAF(pte))
-      printentries((pagetable_t)pa, level - 1, va);
+    if (level > 0 && (pte & (PTE_R | PTE_W | PTE_X)) == 0)
+      walk_print((pagetable_t)pa, level - 1, va);
   }
 }
 
@@ -166,8 +164,9 @@ void
 vmprint(pagetable_t pagetable)
 {
   printf("page table %p\n", (void *)pagetable);
-  printentries(pagetable, 2, 0);
+  walk_print(pagetable, 2, 0);
 }
+
 #endif
 
 
